@@ -1,0 +1,13 @@
+#!/bin/sh
+
+if git clang-format --staged --extensions=c,h,cc,cpp,cxx,hh,hpp,hxx; then
+    exit 0
+else
+    result=$?
+fi
+
+if [ "$result" -eq 1 ]; then
+    printf '%s\n' 'clang-format changed files. Review the changes, run git add, and commit again.' >&2
+fi
+
+exit "$result"

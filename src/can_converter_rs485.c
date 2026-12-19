@@ -57,11 +57,11 @@ static void rx_led_off_handler(struct k_work *work) {
 static void enqueue_rx_data(const uint8_t *data, size_t len) {
     while (len > 0) {
         rs485_packet_t packet = {0};
-        packet.len = MIN(len, sizeof(packet.data));
+        packet.len            = MIN(len, sizeof(packet.data));
         memcpy(packet.data, data, packet.len);
 
         if (k_msgq_put(&rs485_rx_queue, &packet, K_NO_WAIT) != 0) {
-            LOG_WRN("RS485 RX queue full, dropping %u bytes", (unsigned int)packet.len);
+            LOG_WRN("RS485 RX queue full, dropping %u bytes", (unsigned int) packet.len);
         }
 
         data += packet.len;
@@ -79,15 +79,14 @@ static void rs485_uart_callback(const struct device *dev, struct uart_event *evt
             k_work_reschedule(&rx_led_off_work, K_MSEC(CCU_RS485_LED_FLASH_MS));
             break;
         case UART_RX_BUF_REQUEST:
-            (void)uart_rx_buf_rsp(dev, rs485_next_rx_buf, RS485_RX_BUF_SIZE);
+            (void) uart_rx_buf_rsp(dev, rs485_next_rx_buf, RS485_RX_BUF_SIZE);
             break;
         case UART_RX_BUF_RELEASED:
             rs485_next_rx_buf = evt->data.rx_buf.buf;
             break;
         case UART_RX_DISABLED:
             rs485_next_rx_buf = rs485_rx_buf_b;
-            (void)uart_rx_init(dev, rs485_rx_buf_a, sizeof(rs485_rx_buf_a),
-                               CCU_RS485_RX_IDLE_TIMEOUT_US);
+            (void) uart_rx_init(dev, rs485_rx_buf_a, sizeof(rs485_rx_buf_a), CCU_RS485_RX_IDLE_TIMEOUT_US);
             break;
         case UART_TX_DONE:
             rs485_set_rx(&rs485.dir);
@@ -109,7 +108,7 @@ static void rs485_uart_callback(const struct device *dev, struct uart_event *evt
 static void on_frame(const uint8_t *decoded, size_t len, void *user_data) {
     ARG_UNUSED(user_data);
 
-    MasterFrame frame = MasterFrame_init_zero;
+    MasterFrame frame   = MasterFrame_init_zero;
     pb_istream_t stream = pb_istream_from_buffer(decoded, len);
 
     if (!pb_decode(&stream, MasterFrame_fields, &frame)) {
@@ -129,7 +128,7 @@ static void on_frame(const uint8_t *decoded, size_t len, void *user_data) {
             data.master_status       = frame.payload.master_status;
             data.master_status_valid = true;
             LOG_DBG("Received \"status\" frame at ms=%u state=%d", frame.ms_clock_tick_count,
-                    (int)frame.payload.master_status.state);
+                    (int) frame.payload.master_status.state);
             break;
         case MasterFrame_protium_values_tag:
             data.protium_values       = frame.payload.protium_values;
@@ -137,12 +136,10 @@ static void on_frame(const uint8_t *decoded, size_t len, void *user_data) {
             LOG_DBG("Received \"Protium values\" frame at ms=%u", frame.ms_clock_tick_count);
             break;
         case MasterFrame_protium_operating_state_tag:
-            data.protium_operating_state =
-                frame.payload.protium_operating_state.current_state;
+            data.protium_operating_state       = frame.payload.protium_operating_state.current_state;
             data.protium_operating_state_valid = true;
-            LOG_DBG("Received \"Protium state\" frame at ms=%u state=%d",
-                    frame.ms_clock_tick_count,
-                    (int)frame.payload.protium_operating_state.current_state);
+            LOG_DBG("Received \"Protium state\" frame at ms=%u state=%d", frame.ms_clock_tick_count,
+                    (int) frame.payload.protium_operating_state.current_state);
             break;
         case MasterFrame_master_faults_tag:
             data.master_faults       = frame.payload.master_faults;
@@ -150,8 +147,7 @@ static void on_frame(const uint8_t *decoded, size_t len, void *user_data) {
             LOG_DBG("Received \"faults\" frame at ms=%u", frame.ms_clock_tick_count);
             break;
         default:
-            LOG_WRN("Unknown master frame payload tag: %d",
-                    (int)frame.which_payload);
+            LOG_WRN("Unknown master frame payload tag: %d", (int) frame.which_payload);
             break;
     }
 
@@ -162,7 +158,7 @@ static void on_frame(const uint8_t *decoded, size_t len, void *user_data) {
 
 static void parser_thread_fn(void *p1, void *p2, void *p3) {
     rs485_packet_t packet;
-    cobs_parser_t  parser;
+    cobs_parser_t parser;
 
     cobs_parser_init(&parser);
 
@@ -202,14 +198,9 @@ void ccu_rs485_init(void) {
     gpio_init(&rs485.tx_led, GPIO_OUTPUT_INACTIVE);
     k_work_init_delayable(&rx_led_off_work, rx_led_off_handler);
     uart_callback_set_(rs485.uart, rs485_uart_callback);
-    uart_rx_init(rs485.uart, rs485_rx_buf_a, sizeof(rs485_rx_buf_a),
-                 CCU_RS485_RX_IDLE_TIMEOUT_US);
+    uart_rx_init(rs485.uart, rs485_rx_buf_a, sizeof(rs485_rx_buf_a), CCU_RS485_RX_IDLE_TIMEOUT_US);
 
-    k_tid_t tid = k_thread_create(&rs485_parser_thread,
-                                  rs485_parser_stack,
-                                  K_THREAD_STACK_SIZEOF(rs485_parser_stack),
-                                  parser_thread_fn,
-                                  NULL, NULL, NULL,
-                                  CCU_RS485_PARSER_PRIORITY, 0, K_NO_WAIT);
+    k_tid_t tid = k_thread_create(&rs485_parser_thread, rs485_parser_stack, K_THREAD_STACK_SIZEOF(rs485_parser_stack),
+                                  parser_thread_fn, NULL, NULL, NULL, CCU_RS485_PARSER_PRIORITY, 0, K_NO_WAIT);
     k_thread_name_set(tid, "rs485_parser");
 }

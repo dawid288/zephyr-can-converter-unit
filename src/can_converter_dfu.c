@@ -4,8 +4,12 @@
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 
-static void on_dfu_start(void) { status_led_set(STATUS_LED_DFU); }
-static void on_dfu_end(void)   { status_led_set(STATUS_LED_OPERATIONAL); }
+static void on_dfu_start(void) {
+    status_led_set(STATUS_LED_DFU);
+}
+static void on_dfu_end(void) {
+    status_led_set(STATUS_LED_OPERATIONAL);
+}
 
 static const struct can_dfu_cfg ccu_dfu_cfg = {
     .cmd_id   = CCU_DFU_CMD_ID,
@@ -16,4 +20,6 @@ static const struct can_dfu_cfg ccu_dfu_cfg = {
     .on_end   = on_dfu_end,
 };
 
-void ccu_dfu_init(void) { can_dfu_init(&ccu_dfu_cfg); }
+void ccu_dfu_init(void) {
+    can_dfu_init(&ccu_dfu_cfg);
+}

@@ -32,7 +32,7 @@
  *   bit 7 — shell_relay       (DIN8)
  */
 static inline DigitalInputs digital_inputs_from_raw(uint32_t raw) {
-    DigitalInputs din = DigitalInputs_init_zero;
+    DigitalInputs din      = DigitalInputs_init_zero;
     din.gas_pedal          = (raw & (1u << 0)) != 0u;
     din.start_button       = (raw & (1u << 1)) != 0u;
     din.dead_mans_switch   = (raw & (1u << 2)) != 0u;

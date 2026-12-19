@@ -26,19 +26,19 @@ extern "C" {
  */
 typedef struct {
     MasterMeasurements master_measurements;
-    bool               master_measurements_valid;
+    bool master_measurements_valid;
 
     MasterStatus master_status;
-    bool         master_status_valid;
+    bool master_status_valid;
 
     ProtiumValues protium_values;
-    bool          protium_values_valid;
+    bool protium_values_valid;
 
     ProtiumOperatingState protium_operating_state;
-    bool                  protium_operating_state_valid;
+    bool protium_operating_state_valid;
 
     MasterFaults master_faults;
-    bool         master_faults_valid;
+    bool master_faults_valid;
 } master_data_t;
 
 /** Global data store — lock @ref data_mutex before accessing. */

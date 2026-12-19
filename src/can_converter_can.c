@@ -24,18 +24,20 @@ struct k_thread ccu_can_tx_thread_data;
 struct k_thread ccu_can_periodic_thread_data;
 
 K_SEM_DEFINE(can_tx_done_sem, 0, 1);
+/* Zephyr's K_MSGQ_DEFINE checks that the message size is nonzero. */
+// NOLINTNEXTLINE(bugprone-sizeof-expression)
 K_MSGQ_DEFINE(can_tx_msgq, sizeof(struct can_frame), 32, 4);
 
-static volatile int      can_tx_result;
-static volatile bool     test_active;
+static volatile int can_tx_result;
+static volatile bool test_active;
 static volatile uint32_t can_frames_tx_ok;
 static struct k_work_delayable tx_led_off_work;
 static struct k_work_delayable rx_led_off_work;
 static struct k_work_delayable bus_off_recovery_work;
 
 struct can_filter ccu_can_filter = {
-    .id = CANDEF_MCU_TIME_SYNC_FRAME_ID,
-    .mask = 0x7C0,
+    .id    = CANDEF_MCU_TIME_SYNC_FRAME_ID,
+    .mask  = 0x7C0,
     .flags = CAN_FRAME_IDE,
 };
 
@@ -47,8 +49,14 @@ ccu_can_t can = {
 
 static void ccu_can_tx_callback(const struct device *dev, int error, void *user_data);
 
-static void tx_led_off_handler(struct k_work *work) { if (!test_active) gpio_reset(&can.tx_led); }
-static void rx_led_off_handler(struct k_work *work) { if (!test_active) gpio_reset(&can.rx_led); }
+static void tx_led_off_handler(struct k_work *work) {
+    if (!test_active)
+        gpio_reset(&can.tx_led);
+}
+static void rx_led_off_handler(struct k_work *work) {
+    if (!test_active)
+        gpio_reset(&can.rx_led);
+}
 
 static void bus_off_recovery_handler(struct k_work *work) {
     int ret = can_recover(can.device, K_MSEC(100));
@@ -70,24 +78,23 @@ static void can_state_change_cb(const struct device *dev,
     ARG_UNUSED(dev);
     ARG_UNUSED(callback);
 
-    LOG_WRN("CAN state: %d (tx_err=%d rx_err=%d)",
-            state, err_cnt.tx_err_cnt, err_cnt.rx_err_cnt);
+    LOG_WRN("CAN state: %d (tx_err=%d rx_err=%d)", state, err_cnt.tx_err_cnt, err_cnt.rx_err_cnt);
 
     switch (state) {
-    case CAN_STATE_ERROR_ACTIVE:
-        status_led_set(STATUS_LED_OPERATIONAL);
-        break;
-    case CAN_STATE_ERROR_WARNING:
-    case CAN_STATE_ERROR_PASSIVE:
-        status_led_set(STATUS_LED_WARNING);
-        break;
-    case CAN_STATE_BUS_OFF:
-        status_led_set(STATUS_LED_BUS_OFF);
-        k_msgq_purge(&can_tx_msgq);
-        k_work_reschedule(&bus_off_recovery_work, K_MSEC(100));
-        break;
-    default:
-        break;
+        case CAN_STATE_ERROR_ACTIVE:
+            status_led_set(STATUS_LED_OPERATIONAL);
+            break;
+        case CAN_STATE_ERROR_WARNING:
+        case CAN_STATE_ERROR_PASSIVE:
+            status_led_set(STATUS_LED_WARNING);
+            break;
+        case CAN_STATE_BUS_OFF:
+            status_led_set(STATUS_LED_BUS_OFF);
+            k_msgq_purge(&can_tx_msgq);
+            k_work_reschedule(&bus_off_recovery_work, K_MSEC(100));
+            break;
+        default:
+            break;
     }
 }
 
@@ -123,11 +130,11 @@ static void ccu_can_tx_thread(void *p1, void *p2, void *p3) {
 static void ccu_can_periodic_thread(void *p1, void *p2, void *p3) {
     uint8_t cnt_1000ms   = 0;
     uint8_t cnt_1s       = 0;
-    uint8_t cnt_unassign = 0;  /* 0.1 Hz: send MCU_ANALOG_UNASSIGNED every 10 s */
+    uint8_t cnt_unassign = 0; /* 0.1 Hz: send MCU_ANALOG_UNASSIGNED every 10 s */
 
-    uint32_t           prev_rs485_rx  = 0;
-    uint32_t           prev_can_tx_ok = 0;
-    ccu_frame_counts_t prev_frames    = {0};
+    uint32_t prev_rs485_rx         = 0;
+    uint32_t prev_can_tx_ok        = 0;
+    ccu_frame_counts_t prev_frames = {0};
 
     const int64_t period_ms = 10;
     int64_t next_publish_ms = k_uptime_get() + period_ms;
@@ -189,10 +196,8 @@ static void ccu_can_periodic_thread(void *p1, void *p2, void *p3) {
 
 #if CCU_SEND_FCCU_FROM_PROTIUM
             if (d.protium_values_valid) {
-                send_fccu_shim_from_protium(
-                    &d.protium_values,
-                    d.protium_operating_state,
-                    d.protium_operating_state_valid);
+                send_fccu_shim_from_protium(&d.protium_values, d.protium_operating_state,
+                                            d.protium_operating_state_valid);
             }
 #endif
 
@@ -231,37 +236,35 @@ static void ccu_can_periodic_thread(void *p1, void *p2, void *p3) {
             uint32_t cur_rs485  = rs485_frames_received;
             uint32_t cur_can_ok = can_frames_tx_ok;
 
-            uint32_t d_rs485  = cur_rs485  - prev_rs485_rx;
+            uint32_t d_rs485  = cur_rs485 - prev_rs485_rx;
             uint32_t d_can_ok = cur_can_ok - prev_can_tx_ok;
 
 /* Frames enqueued in the last 1 s window == Hz directly. */
 #define HZ(field) (frame_counts.field - prev_frames.field)
 
-            LOG_INF("=== 1s stats: RS485 RX %u Hz | CAN TX ok %u ===",
-                    d_rs485, d_can_ok);
+            LOG_INF("=== 1s stats: RS485 RX %u Hz | CAN TX ok %u ===", d_rs485, d_can_ok);
             LOG_INF("  CCU Hz: STATUS=%u", HZ(ccu_status));
 
             if (d.master_status_valid) {
-                LOG_INF("  MCU state=%d move=%c mc=%c valve=%c",
-                        (int)d.master_status.state,
-                        d.master_status.vehicle_allowed_to_move  ? 'Y' : 'N',
+                LOG_INF("  MCU state=%d move=%c mc=%c valve=%c", (int) d.master_status.state,
+                        d.master_status.vehicle_allowed_to_move ? 'Y' : 'N',
                         d.master_status.motor_controller_enabled ? 'Y' : 'N',
-                        d.master_status.main_valve_enabled       ? 'Y' : 'N');
+                        d.master_status.main_valve_enabled ? 'Y' : 'N');
             }
 
             if (d.master_faults_valid) {
                 LOG_INF("  EMG: switch=%c dms=%c leak=%c"
                         " | ERR: fc_v=%c fc_c=%c sc_v=%c sc_c=%c"
                         " mc_v=%c mc_c=%c ab_v=%c ab_c=%c",
-                        d.master_faults.emg_emergency_switch          ? 'Y' : 'N',
-                        d.master_faults.emg_dead_mans_switch          ? 'Y' : 'N',
-                        d.master_faults.emg_leakage_sensor_switch     ? 'Y' : 'N',
-                        d.master_faults.err_fuel_cell_output_voltage  ? 'Y' : 'N',
-                        d.master_faults.err_fuel_cell_output_current  ? 'Y' : 'N',
-                        d.master_faults.err_supercapacitor_voltage    ? 'Y' : 'N',
-                        d.master_faults.err_supercapacitor_current    ? 'Y' : 'N',
-                        d.master_faults.err_motor_controller_supply_voltage  ? 'Y' : 'N',
-                        d.master_faults.err_motor_controller_supply_current  ? 'Y' : 'N',
+                        d.master_faults.emg_emergency_switch ? 'Y' : 'N',
+                        d.master_faults.emg_dead_mans_switch ? 'Y' : 'N',
+                        d.master_faults.emg_leakage_sensor_switch ? 'Y' : 'N',
+                        d.master_faults.err_fuel_cell_output_voltage ? 'Y' : 'N',
+                        d.master_faults.err_fuel_cell_output_current ? 'Y' : 'N',
+                        d.master_faults.err_supercapacitor_voltage ? 'Y' : 'N',
+                        d.master_faults.err_supercapacitor_current ? 'Y' : 'N',
+                        d.master_faults.err_motor_controller_supply_voltage ? 'Y' : 'N',
+                        d.master_faults.err_motor_controller_supply_current ? 'Y' : 'N',
                         d.master_faults.err_accessory_battery_voltage ? 'Y' : 'N',
                         d.master_faults.err_accessory_battery_current ? 'Y' : 'N');
             }
@@ -269,18 +272,14 @@ static void ccu_can_periodic_thread(void *p1, void *p2, void *p3) {
             LOG_INF("  MCU Hz:"
                     " STATE=%u FAULTS=%u DRIVE=%u"
                     " PT=%u FC=%u ACC=%u PEDALS=%u INPUTS=%u",
-                    HZ(mcu_state), HZ(mcu_faults), HZ(mcu_analog_speed),
-                    HZ(mcu_analog_powertrain), HZ(mcu_analog_fuel_cell),
-                    HZ(mcu_analog_accessory),
-                    HZ(mcu_analog_pedals), HZ(mcu_inputs));
+                    HZ(mcu_state), HZ(mcu_faults), HZ(mcu_analog_speed), HZ(mcu_analog_powertrain),
+                    HZ(mcu_analog_fuel_cell), HZ(mcu_analog_accessory), HZ(mcu_analog_pedals), HZ(mcu_inputs));
             LOG_INF("  PROT Hz:"
                     " STATE=%u POWER=%u THERMAL=%u"
                     " HYDROGEN=%u SETPOINTS=%u STASIS=%u MISC=%u",
-                    HZ(protium_state), HZ(protium_power), HZ(protium_thermal),
-                    HZ(protium_hydrogen), HZ(protium_setpoints),
-                    HZ(protium_stasis), HZ(protium_misc));
-            LOG_INF("  FCCU shim Hz: STATE=%u ENV=%u H2=%u",
-                    HZ(fccu_state), HZ(fccu_environment), HZ(fccu_hydrogen));
+                    HZ(protium_state), HZ(protium_power), HZ(protium_thermal), HZ(protium_hydrogen),
+                    HZ(protium_setpoints), HZ(protium_stasis), HZ(protium_misc));
+            LOG_INF("  FCCU shim Hz: STATE=%u ENV=%u H2=%u", HZ(fccu_state), HZ(fccu_environment), HZ(fccu_hydrogen));
 
 #undef HZ
 
@@ -305,17 +304,13 @@ static void ccu_dfu_rx_cb(const struct device *dev, struct can_frame *frame, voi
      * Logging every DATA frame at INF would generate ~500 log/s during DFU
      * and overwhelm the RTT buffer even in DROP mode. */
     if (frame->id == CCU_DFU_CMD_ID) {
-        LOG_INF("CAN RX CMD id=0x%03X dlc=%u data=%02X %02X %02X %02X %02X",
-                frame->id, frame->dlc,
-                frame->dlc > 0 ? frame->data[0] : 0,
-                frame->dlc > 1 ? frame->data[1] : 0,
-                frame->dlc > 2 ? frame->data[2] : 0,
-                frame->dlc > 3 ? frame->data[3] : 0,
+        LOG_INF("CAN RX CMD id=0x%03X dlc=%u data=%02X %02X %02X %02X %02X", frame->id, frame->dlc,
+                frame->dlc > 0 ? frame->data[0] : 0, frame->dlc > 1 ? frame->data[1] : 0,
+                frame->dlc > 2 ? frame->data[2] : 0, frame->dlc > 3 ? frame->data[3] : 0,
                 frame->dlc > 4 ? frame->data[4] : 0);
     } else {
-        LOG_DBG("CAN RX DATA id=0x%03X dlc=%u seq=%u",
-                frame->id, frame->dlc,
-                frame->dlc >= 2 ? (uint16_t)(frame->data[0] | (frame->data[1] << 8)) : 0);
+        LOG_DBG("CAN RX DATA id=0x%03X dlc=%u seq=%u", frame->id, frame->dlc,
+                frame->dlc >= 2 ? (uint16_t) (frame->data[0] | (frame->data[1] << 8)) : 0);
     }
 
     /* Flash CAN RX LED */
@@ -350,7 +345,7 @@ void ccu_can_test_send_all(void) {
     k_mutex_unlock(&data_mutex);
 
 #if CCU_SEND_STATUS_FRAMES
-    send_ccu_status((uint8_t)status_led_get());
+    send_ccu_status((uint8_t) status_led_get());
 #endif
 
 #if CCU_SEND_MCU_FRAMES
@@ -398,17 +393,14 @@ void ccu_can_init(void) {
     can_add_rx_filter_(can.device, ccu_dfu_rx_cb, &dfu_filter);
     ccu_dfu_init();
 
-    k_tid_t tx_tid = k_thread_create(
-        &ccu_can_tx_thread_data, ccu_can_tx_thread_stack_area,
-        K_THREAD_STACK_SIZEOF(ccu_can_tx_thread_stack_area),
-        ccu_can_tx_thread, NULL, NULL, NULL,
-        CCU_CAN_TX_THREAD_PRIORITY, 0, K_NO_WAIT);
+    k_tid_t tx_tid = k_thread_create(&ccu_can_tx_thread_data, ccu_can_tx_thread_stack_area,
+                                     K_THREAD_STACK_SIZEOF(ccu_can_tx_thread_stack_area), ccu_can_tx_thread, NULL, NULL,
+                                     NULL, CCU_CAN_TX_THREAD_PRIORITY, 0, K_NO_WAIT);
     k_thread_name_set(tx_tid, "can_tx");
 
-    k_tid_t periodic_tid = k_thread_create(
-        &ccu_can_periodic_thread_data, ccu_can_periodic_thread_stack_area,
-        K_THREAD_STACK_SIZEOF(ccu_can_periodic_thread_stack_area),
-        ccu_can_periodic_thread, NULL, NULL, NULL,
-        CCU_CAN_PERIODIC_THREAD_PRIORITY, 0, K_NO_WAIT);
+    k_tid_t periodic_tid =
+        k_thread_create(&ccu_can_periodic_thread_data, ccu_can_periodic_thread_stack_area,
+                        K_THREAD_STACK_SIZEOF(ccu_can_periodic_thread_stack_area), ccu_can_periodic_thread, NULL, NULL,
+                        NULL, CCU_CAN_PERIODIC_THREAD_PRIORITY, 0, K_NO_WAIT);
     k_thread_name_set(periodic_tid, "can_periodic");
 }

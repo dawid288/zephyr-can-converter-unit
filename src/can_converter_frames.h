@@ -106,9 +106,7 @@ void send_mcu_analog_accessory(const MasterMeasurements *m);
  * accessoryBatteryCurrent carry Protium FC voltage/current for comparison with
  * master MCU_ANALOG_FUEL_CELL readings in the frozen telemetry schema.
  */
-void send_mcu_analog_accessory_with_protium(const MasterMeasurements *m,
-                                            const ProtiumValues *pv,
-                                            bool protium_valid);
+void send_mcu_analog_accessory_with_protium(const MasterMeasurements *m, const ProtiumValues *pv, bool protium_valid);
 
 /** @brief Enqueue MCU_ANALOG_UNASSIGNED frame (AI1, AI3, AI4, AI5). */
 void send_mcu_analog_unassigned(const MasterMeasurements *m);
@@ -142,9 +140,7 @@ void send_protium_misc(const ProtiumValues *v);
  * Maps Protium fields into FCCU slots consumed by rp4-telemetry release image
  * (temperatureFuelCellLocation*, fanDutyCycle, protiumState, h2 pressures, …).
  */
-void send_fccu_shim_from_protium(const ProtiumValues *v,
-                                 ProtiumOperatingState operating_state,
-                                 bool state_valid);
+void send_fccu_shim_from_protium(const ProtiumValues *v, ProtiumOperatingState operating_state, bool state_valid);
 
 #ifdef __cplusplus
 }
