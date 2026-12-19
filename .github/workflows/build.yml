@@ -47,6 +47,11 @@ jobs:
           west init -l zephyr-manifest
           west update --narrow -o=--depth=1
 
+      - name: Checkout CCU revision under test
+        uses: actions/checkout@v6
+        with:
+          path: zephyr-can-converter-unit
+
       - name: Install Python dependencies
         run: |
           pip3 install -r zephyr/scripts/requirements.txt
@@ -73,6 +78,9 @@ jobs:
           key: ccache-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             ccache-${{ runner.os }}-
+
+      - name: Run CCU unit tests
+        run: west twister -T zephyr-can-converter-unit/tests
 
       - name: Build MCUboot
         run: |

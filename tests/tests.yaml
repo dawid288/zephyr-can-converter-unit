@@ -1,0 +1,4 @@
+tests:
+  ccu.unit:
+    type: unit
+    extra_args: M64_MODE=ON

@@ -1,0 +1,2 @@
+CompileFlags:
+  CompilationDatabase: ../build-tests/unit_testing_unit_testing/host_gnu/zephyr-can-converter-unit/tests/ccu.unit
