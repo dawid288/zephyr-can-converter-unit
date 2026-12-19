@@ -61,12 +61,14 @@ static void bus_off_recovery_handler(struct k_work *work) {
     }
 }
 
+static struct can_state_change_callback can_state_callback;
+
 static void can_state_change_cb(const struct device *dev,
+                                struct can_state_change_callback *callback,
                                 enum can_state state,
-                                struct can_bus_err_cnt err_cnt,
-                                void *user_data) {
+                                struct can_bus_err_cnt err_cnt) {
     ARG_UNUSED(dev);
-    ARG_UNUSED(user_data);
+    ARG_UNUSED(callback);
 
     LOG_WRN("CAN state: %d (tx_err=%d rx_err=%d)",
             state, err_cnt.tx_err_cnt, err_cnt.rx_err_cnt);
@@ -387,7 +389,11 @@ void ccu_can_init(void) {
     k_work_init_delayable(&tx_led_off_work, tx_led_off_handler);
     k_work_init_delayable(&rx_led_off_work, rx_led_off_handler);
     k_work_init_delayable(&bus_off_recovery_work, bus_off_recovery_handler);
-    can_set_state_change_callback(can.device, can_state_change_cb, NULL);
+    can_init_state_change_callback(&can_state_callback, can_state_change_cb);
+    int ret = can_add_state_change_callback(can.device, &can_state_callback);
+    if (ret < 0) {
+        LOG_WRN("CAN state callback registration failed (%d)", ret);
+    }
 
     can_add_rx_filter_(can.device, ccu_dfu_rx_cb, &dfu_filter);
     ccu_dfu_init();

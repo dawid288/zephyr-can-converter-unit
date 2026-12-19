@@ -32,6 +32,7 @@
 		zephyr,flash = &flash0;
 		zephyr,canbus = &fdcan2;
 		zephyr,code-partition = &slot0_partition;
+		zephyr,system-timer = &lptim1;
 	};
 
 	leds {
@@ -163,13 +164,13 @@
 //};
 
 &lptim1 {
-	clocks = <&rcc STM32_CLOCK_BUS_APB1 0x80000000>,
+	clocks = <&rcc STM32_CLOCK(APB1, 31)>,
 			 <&rcc STM32_SRC_LSI LPTIM1_SEL(1)>;
 	status = "okay";
 };
 
 &rtc {
-	clocks = <&rcc STM32_CLOCK_BUS_APB1 0x00000400>,
+	clocks = <&rcc STM32_CLOCK(APB1, 10)>,
 			 <&rcc STM32_SRC_LSI RTC_SEL(2)>;
 	status = "okay";
 };
@@ -223,7 +224,7 @@
 //};
 
 &fdcan2 {
-	clocks = <&rcc STM32_CLOCK_BUS_APB1 0x02000000>,
+	clocks = <&rcc STM32_CLOCK(APB1, 25)>,
 			 <&rcc STM32_SRC_PLL_Q FDCAN_SEL(1)>;
 	pinctrl-0 = <&fdcan2_rx_pb12 &fdcan2_tx_pb13>;
 	pinctrl-names = "default";

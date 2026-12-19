@@ -4,11 +4,14 @@ import struct
 import sys
 
 elf_path = sys.argv[1]
-header_path = sys.argv[2]
+signed_bin_path = sys.argv[2]
 header_size = int(sys.argv[3], 16)
 
-with open(header_path, "rb") as f:
+with open(signed_bin_path, "rb") as f:
     header = f.read(header_size)
+
+if len(header) != header_size:
+    sys.exit(f"{signed_bin_path}: expected {header_size} bytes for the MCUboot header")
 
 with open(elf_path, "r+b") as f:
     elf = bytearray(f.read())

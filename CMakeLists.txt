@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.13.1)
+
 if(NOT DEFINED BOARD)
     set(BOARD can_converter CACHE STRING "Zephyr target board")
     message(STATUS "BOARD not defined externally, using default: ${BOARD}")
@@ -12,8 +13,7 @@ endif()
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(app LANGUAGES C)
 
-list(APPEND CMAKE_MODULE_PATH ${ZEPHYR_BASE}/modules/nanopb)
-include(nanopb)
+include("${ZEPHYR_BASE}/modules/nanopb/nanopb.cmake")
 zephyr_nanopb_sources(app proto/master.proto)
 
 target_include_directories(app PRIVATE
@@ -21,16 +21,12 @@ target_include_directories(app PRIVATE
 )
 
 if(CONFIG_BOOTLOADER_MCUBOOT)
-    set(SIGNED_BIN  ${CMAKE_BINARY_DIR}/zephyr/zephyr.signed.bin)
-    set(ELF_FILE    ${CMAKE_BINARY_DIR}/zephyr/zephyr.elf)
-    set(HEADER_BIN  ${CMAKE_BINARY_DIR}/zephyr/mcuboot_header.bin)
-
     add_custom_target(patch_elf_mcuboot_header ALL
-        COMMAND ${PYTHON_EXECUTABLE} -c
-            "h=open('${SIGNED_BIN}','rb').read(${CONFIG_ROM_START_OFFSET}); open('${HEADER_BIN}','wb').write(h)"
-        COMMAND ${PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/patch_elf_mcuboot_header.py
-            ${ELF_FILE} ${HEADER_BIN} ${CONFIG_ROM_START_OFFSET}
+        COMMAND "${PYTHON_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/patch_elf_mcuboot_header.py"
+            "${CMAKE_BINARY_DIR}/zephyr/zephyr.elf"
+            "${CMAKE_BINARY_DIR}/zephyr/zephyr.signed.bin"
+            "${CONFIG_ROM_START_OFFSET}"
         COMMENT "Patching MCUboot image header into zephyr.elf for GDB"
         VERBATIM
     )

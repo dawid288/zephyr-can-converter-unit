@@ -335,8 +335,6 @@ void send_fccu_shim_from_protium(const ProtiumValues *v,
         candef_fccu_hydrogen_h2_hp_pressure_encode((double)v->h2p1);
     h2_frame.h2_lp_pressure =
         candef_fccu_hydrogen_h2_lp_pressure_encode((double)v->h2p2);
-    h2_frame.h2_flow =
-        candef_fccu_hydrogen_h2_flow_encode((double)v->blw);
     PACK_AND_ENQUEUE(FCCU_HYDROGEN, fccu_hydrogen, &h2_frame);
     frame_counts.fccu_hydrogen++;
 }
